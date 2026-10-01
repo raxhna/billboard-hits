@@ -1,0 +1,7 @@
+# Pinned to the Spark 3.5 line: mature, works with Java 17, and most tutorials match it
+pyspark~=3.5.0
+pyarrow
+pandas
+kaggle
+ipykernel
+matplotlib

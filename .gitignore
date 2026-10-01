@@ -1,0 +1,15 @@
+# Data is far too big for GitHub (100 MB file limit). It is re-downloadable via the Kaggle API.
+data/
+
+# Secrets: never commit your Kaggle key
+kaggle.json
+
+# Python / Jupyter
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Spark leftovers
+spark-warehouse/
+metastore_db/
+derby.log
