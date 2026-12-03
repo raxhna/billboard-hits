@@ -1,52 +1,71 @@
-# Billboard Hits: Predicting Sustained Chart Presence on Spotify's Top 200
+# Billboard Hits: Predicting Chart Survival on Spotify's Top 200
 
-COMP 644 Big Data project, Rana Ashour.
+COMP 644-20859 · Rana Ashour
 
-Given a song's audio characteristics and its early chart performance, can we predict whether it will still be in the Top 200 a week later, and which factors matter most?
+**Question:** On the day a song debuts in a Spotify Top 200 chart, can we predict whether it will still be on the chart one week later, and which factors matter most?
 
-## Pipeline
+An end-to-end big data pipeline: Kaggle → PySpark → Parquet → Spark joins, window functions and feature engineering → Spark MLlib classifiers → Spark Structured Streaming replay → dashboard.
 
-Kaggle API → raw CSV → **PySpark** cleaning and typing → **Parquet** (columnar storage) → Spark joins and window functions → **Kafka** streaming simulation → **Spark MLlib** classifier → dashboard and report.
+## Architecture
 
-*(Architecture diagram: added in week 10.)*
+```mermaid
+flowchart LR
+    A[Kaggle API<br/>Spotify Charts 3.5 GB CSV<br/>+ audio features 111 MB] --> B[01_ingest.py<br/>PySpark: CSV to typed columns]
+    B --> C[(Parquet<br/>partitioned by chart + year)]
+    C --> D[02_clean_join.py<br/>clean, dedupe, chart-day index,<br/>ID + title/artist joins]
+    D --> E[03_eda.py<br/>6 EDA figures]
+    D --> F[04_features.py<br/>merge song IDs, survival label,<br/>window-function features]
+    F --> G[05_model.py<br/>MLlib: LR, RF, tuned GBT<br/>train 2017-19 / test 2020]
+    G --> H[(models/gbt_chart)]
+    C --> I[06_stream.py<br/>Structured Streaming replay<br/>of 2020 daily charts]
+    H --> I
+    E --> J[07_dashboard.py<br/>dashboard.html + final_results.md]
+    G --> J
+    I --> J
+```
 
-## Datasets
+## Data sources
 
 | Dataset | Source | Size |
 |---|---|---|
-| Spotify Charts (Top 200 + Viral 50, daily, 2017–2021) | https://www.kaggle.com/datasets/dhruvildave/spotify-charts | ~3.5 GB |
-| Spotify Dataset 1921–2020, 600k+ tracks (audio features) | https://www.kaggle.com/datasets/yamaerenay/spotify-dataset-19212020-600k-tracks | ~110 MB |
+| Spotify Charts (Top 200 + Viral 50, daily, 69 regions, 2017-2021) | Kaggle: `dhruvildave/spotify-charts` | 3.48 GB CSV, 26.2M rows |
+| Spotify Dataset 1921-2020, 600k+ tracks (audio features) | Kaggle: `yamaerenay/spotify-dataset-19212020-600k-tracks` | 111 MB, 586K tracks |
 
-Data is not stored in this repo (GitHub's 100 MB file limit). The commands below re-download it.
+Data is not committed (GitHub's 100 MB limit). `01_ingest.py` downloads it with the Kaggle API.
 
 ## Setup (Windows)
 
-Requires Python 3.11, Java 17 (Temurin), Git, and `winutils.exe` + `hadoop.dll` in `C:\hadoop\bin` with `HADOOP_HOME=C:\hadoop`.
+1. Install Python 3.11, Java 17 (Temurin) and Git. Hadoop `winutils.exe` is needed for Spark to write files on Windows (see `scripts/check_setup.py`).
+2. In the project folder:
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+3. Put your Kaggle API key at `%USERPROFILE%\.kaggle\kaggle.json`.
+
+## Run order
 
 ```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python scripts\check_setup.py
-
-kaggle datasets download -d dhruvildave/spotify-charts -p data/raw --unzip
-kaggle datasets download -d yamaerenay/spotify-dataset-19212020-600k-tracks -p data/raw --unzip
-python scripts\01_ingest.py
+python scripts\01_ingest.py        # download + CSV -> Parquet
+python scripts\02_clean_join.py    # clean, join audio features, song summary
+python scripts\03_eda.py           # EDA figures 1-6
+python scripts\04_features.py      # merge IDs per song, label, features
+python scripts\05_model.py         # train + evaluate models (add --quick to skip tuning)
+python scripts\06_stream.py        # streaming replay (--days 90 --delay 0.5)
+python scripts\07_dashboard.py     # docs\dashboard.html + docs\final_results.md
 ```
 
-## Storage and schema decisions
+Outputs land in `docs/` (reports, figures, dashboard) and `models/`.
 
-- **Parquet over CSV.** Columnar and compressed, so Spark reads only the columns a query needs. See `docs/ingest_report.md` for the size comparison.
-- **Explicit types.** Columns are read as text and cast deliberately (`rank` int, `date` date, `streams` long, audio features double) instead of relying on `inferSchema`, which costs an extra full pass over 3.5 GB and can guess wrong.
-- **`track_id` extracted from the chart URL** (`open.spotify.com/track/<id>`) at ingestion, so it is ready as the join key to the audio-features table.
-- **Charts partitioned by `chart` and `year`.** Almost every query filters to Top 200 only, and the model uses 2017–2020, so Spark can skip whole folders.
-- **Tracks left unpartitioned.** At ~600k rows it is small enough that partitioning would only create overhead.
+## Design decisions
 
-## Repo layout
+- **Parquet, partitioned by chart and year:** columnar storage cut 3.6 GB of CSV to about 608 MB, and Spark skips the Viral 50 folders entirely when it filters on `chart = top200`.
+- **Chart days, not calendar days:** 63 of 69 regions have missing scrape days, so runs and the 7-day label are counted in chart days.
+- **One key per song:** album versions and re-releases get new Spotify IDs, so every ID is merged under cleaned title + lead artist before counting debuts.
+- **No leakage:** features use only debut-day information; an artist's track record only counts earlier songs whose outcome was already known; train/test split by debut year.
+- **Streaming:** Spark Structured Streaming file source with one chart day per micro-batch, plus a stream-static join to score debuts with the trained model.
 
-```
-scripts/spark_session.py   shared SparkSession with Windows fixes
-scripts/check_setup.py     environment sanity check
-scripts/01_ingest.py       CSV → Parquet ingestion + data report
-docs/ingest_report.md      row counts, schemas, quality checks (generated)
-```
+## Tech stack
+
+Python 3.11 · Apache Spark 3.5 (PySpark, Spark SQL, MLlib, Structured Streaming) · Apache Parquet · pandas · matplotlib · Kaggle API · Git/GitHub

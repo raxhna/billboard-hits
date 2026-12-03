@@ -1,0 +1,245 @@
+{
+  "generated": "2026-12-03 15:44",
+  "train_rows": 172347,
+  "test_rows": 65064,
+  "train_survival_rate": 0.47844174833330433,
+  "test_survival_rate": 0.4473595229312677,
+  "majority_class_accuracy": 0.5526404770687323,
+  "audio_rows": {
+    "train": 95901,
+    "test": 35178
+  },
+  "gbt_best_params": {
+    "maxDepth": 6,
+    "stepSize": 0.2
+  },
+  "tuning": "maxDepth=4, stepSize=0.1: validation AUC 0.830; maxDepth=4, stepSize=0.2: validation AUC 0.837; maxDepth=6, stepSize=0.1: validation AUC 0.842; maxDepth=6, stepSize=0.2: validation AUC 0.848",
+  "models": {
+    "Baseline (debut rank only)": {
+      "auc_roc": 0.6542852832411351,
+      "auc_pr": 0.6838160176439424,
+      "accuracy": 0.5921246772408705,
+      "precision": 0.5370760571511041,
+      "recall": 0.639262033187893,
+      "f1": 0.5837307064876396,
+      "tp": 18607,
+      "fp": 16038,
+      "fn": 10500,
+      "tn": 19919,
+      "n": 65064,
+      "train_seconds": 6.1
+    },
+    "Logistic regression": {
+      "auc_roc": 0.8183240058176204,
+      "auc_pr": 0.7989351409936937,
+      "accuracy": 0.731080167219968,
+      "precision": 0.6944984252496147,
+      "recall": 0.7121311024839385,
+      "f1": 0.7032042474513596,
+      "tp": 20728,
+      "fp": 9118,
+      "fn": 8379,
+      "tn": 26839,
+      "n": 65064,
+      "train_seconds": 5.6
+    },
+    "Random forest": {
+      "auc_roc": 0.8434869109007477,
+      "auc_pr": 0.8096561515132964,
+      "accuracy": 0.7581150866838805,
+      "precision": 0.7000209461683473,
+      "recall": 0.8037241900573745,
+      "f1": 0.7482967085692352,
+      "tp": 23394,
+      "fp": 10025,
+      "fn": 5713,
+      "tn": 25932,
+      "n": 65064,
+      "train_seconds": 6.2
+    },
+    "Gradient-boosted trees (tuned)": {
+      "auc_roc": 0.8583311953237655,
+      "auc_pr": 0.8323982285990544,
+      "accuracy": 0.766599040944301,
+      "precision": 0.7140177720382499,
+      "recall": 0.7978149586010238,
+      "f1": 0.7535940288820381,
+      "tp": 23222,
+      "fp": 9301,
+      "fn": 5885,
+      "tn": 26656,
+      "n": 65064,
+      "train_seconds": 22.0
+    },
+    "Audio subset: chart only": {
+      "auc_roc": 0.8424094003829231,
+      "auc_pr": 0.8961536551381204,
+      "accuracy": 0.7688612200807323,
+      "precision": 0.7737270383499839,
+      "recall": 0.8842594723999816,
+      "f1": 0.8253088409066495,
+      "tp": 19207,
+      "fp": 5617,
+      "fn": 2514,
+      "tn": 7840,
+      "n": 35178,
+      "train_seconds": 22.8
+    },
+    "Audio subset: chart + audio": {
+      "auc_roc": 0.8437921054650327,
+      "auc_pr": 0.8967886740436403,
+      "accuracy": 0.7682074023537439,
+      "precision": 0.7765953109072375,
+      "recall": 0.8768472906403941,
+      "f1": 0.8236820481771396,
+      "tp": 19046,
+      "fp": 5479,
+      "fn": 2675,
+      "tn": 7978,
+      "n": 35178,
+      "train_seconds": 23.4
+    }
+  },
+  "gbt_by_region": {
+    "Global": {
+      "auc_roc": 0.8676710842743616,
+      "auc_pr": 0.8283000659373819,
+      "accuracy": 0.7873270211216314,
+      "precision": 0.7335526315789473,
+      "recall": 0.7743055555555556,
+      "f1": 0.7533783783783784,
+      "tp": 446,
+      "fp": 162,
+      "fn": 130,
+      "tn": 635,
+      "n": 1373
+    },
+    "United States": {
+      "auc_roc": 0.8958046484708179,
+      "auc_pr": 0.8238973710472294,
+      "accuracy": 0.805909617612978,
+      "precision": 0.6615384615384615,
+      "recall": 0.8356890459363958,
+      "f1": 0.7384855581576892,
+      "tp": 473,
+      "fp": 242,
+      "fn": 93,
+      "tn": 918,
+      "n": 1726
+    }
+  },
+  "importance_chart_model": [
+    [
+      "streams_vs_cutoff",
+      0.2677557019986723
+    ],
+    [
+      "debuts_that_day",
+      0.16480605269857496
+    ],
+    [
+      "region",
+      0.1465418887413148
+    ],
+    [
+      "same_artist_debuts",
+      0.10051419091139538
+    ],
+    [
+      "artist_prior_surv",
+      0.06452875474358136
+    ],
+    [
+      "debut_dow",
+      0.06210886008387447
+    ],
+    [
+      "artist_prior_best_debut",
+      0.03826407397373616
+    ],
+    [
+      "artist_prior_songs",
+      0.037822601170541155
+    ],
+    [
+      "is_friday",
+      0.03127960439334701
+    ],
+    [
+      "log_streams",
+      0.029379918653617276
+    ],
+    [
+      "is_collab",
+      0.029149866327725066
+    ],
+    [
+      "debut_rank",
+      0.027848486303620065
+    ]
+  ],
+  "importance_audio_model": [
+    [
+      "streams_vs_cutoff",
+      0.1940081047336115
+    ],
+    [
+      "debuts_that_day",
+      0.10063930693668799
+    ],
+    [
+      "region",
+      0.06463197031419093
+    ],
+    [
+      "same_artist_debuts",
+      0.06323799447059023
+    ],
+    [
+      "debut_dow",
+      0.05659770756899363
+    ],
+    [
+      "danceability",
+      0.05233914524960768
+    ],
+    [
+      "speechiness",
+      0.045720032767508016
+    ],
+    [
+      "loudness",
+      0.041769409350485176
+    ],
+    [
+      "valence",
+      0.04153971733651027
+    ],
+    [
+      "artist_prior_surv",
+      0.03804735563924264
+    ],
+    [
+      "duration_min",
+      0.03657260254817582
+    ],
+    [
+      "acousticness",
+      0.03434584341080681
+    ],
+    [
+      "energy",
+      0.03210469111082767
+    ],
+    [
+      "tempo",
+      0.030981423679084817
+    ],
+    [
+      "is_collab",
+      0.027949236181708376
+    ]
+  ],
+  "audio_importance_share": 0.3153728654530062,
+  "run_minutes": 2.7
+}
