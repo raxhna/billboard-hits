@@ -1,29 +1,4 @@
-"""
-Week 5: real-time streaming simulation with Spark Structured Streaming.
 
-A "producer" thread replays the 2020 Global + US Top 200 charts one day at a
-time, dropping each day as a new file into a landing folder, the way a daily
-feed would arrive. A Structured Streaming query picks up one file per
-micro-batch and, for every batch:
-
-  1. merges each song's Spotify IDs (same song key as the batch pipeline)
-  2. spots new entries (songs never seen before in that market)
-  3. scores each new entry with the trained GBT model (models/gbt_chart),
-     using a stream-static join to the debut-day feature table
-  4. keeps a 7-day rolling average rank per song and finds the biggest climbers
-  5. counts songs that dropped off since the previous day
-
-When the replay ends, the live predictions are checked against what actually
-happened 7 chart days later.
-
-Reads   data/parquet/top200_clean, data/parquet/features, models/gbt_chart
-Writes  data/stream/...                    landing files, checkpoint, logs
-        docs/stream_report.md, docs/figures/fig10_stream_replay.png
-
-Run from the project folder:   python scripts\\06_stream.py
-Options:  --days 90     how many 2020 chart days to replay (default 90)
-          --delay 0.5   seconds between days arriving (default 0.5)
-"""
 import argparse
 import shutil
 import threading
@@ -70,7 +45,7 @@ def main():
     shutil.rmtree(STREAM, ignore_errors=True)
     LANDING.mkdir(parents=True)
 
-    # ----------------------------------------------------- static inputs
+    # sstatic inputs
     clean = (spark.read.parquet(str(PQ / "top200_clean"))
              .filter(F.col("region").isin(FOCUS)))
     cols = [F.col("region"), F.col("date"), F.col("rank").cast("int").alias("rank"),
@@ -95,7 +70,7 @@ def main():
     store.count()
     model = PipelineModel.load(str(MODELS / "gbt_chart"))
 
-    # ----------------------------------------------------- micro-batch logic
+    # micro-batch logic
     history = defaultdict(lambda: deque(maxlen=WINDOW))   # (region, song) -> ranks
     on_chart_yesterday = defaultdict(set)
     batch_log, predictions = [], []
@@ -149,13 +124,13 @@ def main():
               f"{sum(b['new_entries'] for b in batch_log if b['batch'] == batch_id):3d}  "
               f"({time.time() - t:.1f}s)")
 
-    # ----------------------------------------------------- producer + stream
+    #  producer + stream
     def producer():
         for d in dates:
             day = replay_pd[replay_pd["date"] == d]
-            tmp = LANDING / f".tmp_{d}.parquet"       # hidden name: Spark ignores it
+            tmp = LANDING / f".tmp_{d}.parquet"       
             day.to_parquet(tmp, index=False)
-            tmp.rename(LANDING / f"chart_{d}.parquet")  # appears all at once
+            tmp.rename(LANDING / f"chart_{d}.parquet")  
             time.sleep(args.delay)
 
     stream = (spark.readStream.schema(schema)
@@ -172,7 +147,7 @@ def main():
     query.stop()
     elapsed = time.time() - t0
 
-    # ----------------------------------------------------- evaluate + report
+    #  evaluate + report
     log = pd.DataFrame(batch_log).sort_values(["date", "region"])
     log.to_csv(STREAM / "batch_log.csv", index=False)
     preds = pd.concat(predictions, ignore_index=True) if predictions else pd.DataFrame()
