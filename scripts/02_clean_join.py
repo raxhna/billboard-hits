@@ -1,16 +1,4 @@
-"""
-Week 2, part 1: clean the Top 200 rows, join them to the audio features,
-and build one summary row per song per region.
 
-Reads   data/parquet/charts   (only the chart=top200 folders)
-        data/parquet/tracks
-Writes  data/parquet/top200_clean    one row per region + date + song, partitioned by year
-        data/parquet/track_matches   charted track_id -> audio features, with how it matched
-        data/parquet/song_summary    one row per region + song (the table EDA uses)
-        docs/join_report.md          numbers for your report and slides
-
-Run from the project folder:   python scripts\\02_clean_join.py
-"""
 import time
 from datetime import datetime
 from pathlib import Path
@@ -31,7 +19,7 @@ TRACK_COLS = ["popularity", "duration_ms", "explicit", "release_year",
 FOCUS = ["Global", "United States"]
 
 
-# --------------------------------------------------------------- text helpers
+
 def norm_text(col):
     """Lowercase, keep only letters/digits (any language), collapse spaces."""
     c = F.regexp_replace(F.lower(col), r"[^\p{L}\p{N}]+", " ")
@@ -56,14 +44,12 @@ def pct(a, b):
     return f"{a / b:.1%}" if b else "n/a"
 
 
-# ----------------------------------------------------------------------- main
+
 def main():
     t0 = time.time()
     spark = get_spark("BillboardHits-CleanJoin")
     rep = [f"# Week 2: cleaning and join report\n\nGenerated {datetime.now():%Y-%m-%d %H:%M}.\n"]
 
-    # =============================================================== 1. CLEAN
-    # Filtering on the partition column means Spark never opens the viral50 folders.
     raw = (spark.read.parquet(str(PQ / "charts"))
            .filter(F.col("chart") == "top200")
            .select("region", "date", "rank", "track_id", "title", "artist", "streams", "trend"))
@@ -80,9 +66,6 @@ def main():
                   .filter("_rn = 1").drop("_rn"))
     n_dedup = dedup.count()
 
-    # Chart-day index per region. Some regions are missing whole days in the
-    # scrape; counting *chart days* instead of calendar days means a missing
-    # day doesn't look like every song fell off the chart.
     region_days = (dedup.select("region", "date").distinct()
                    .withColumn("day_idx", F.row_number().over(
                        Window.partitionBy("region").orderBy("date"))))
@@ -117,7 +100,6 @@ def main():
     rep.append("\nRuns are counted in chart days, so a missing scrape day does not "
                "count as a song falling off.\n")
 
-    # ================================================================ 2. JOIN
     tracks = spark.read.parquet(str(PQ / "tracks"))
 
     # One row per charted song ID, with a title/artist for the fallback match.
@@ -144,10 +126,10 @@ def main():
                    .withColumn("n_first", norm_text(first_artist("artists")))
                    .filter((F.col("n_title") != "") & (F.col("n_first") != "")))
     cand = (left.join(right, "n_title")
-                # chart artist text starts with the track's first artist, as a whole word
+ 
                 .filter((F.col("n_artist") == F.col("n_first"))
                         | F.col("n_artist").startswith(F.concat("n_first", F.lit(" ")))))
-    # Several candidates? Keep the most popular, then the newest release.
+
     w_best = Window.partitionBy("track_id").orderBy(F.desc("popularity"),
                                                    F.desc("release_date"))
     fallback = (cand.withColumn("_rn", F.row_number().over(w_best)).filter("_rn = 1")
@@ -161,7 +143,7 @@ def main():
     by_type = {r["match_type"]: r["count"] for r in matches.groupBy("match_type").count().collect()}
     n_id, n_fb = by_type.get("id", 0), by_type.get("title_artist", 0)
 
-    # Coverage weighted by chart rows (a song that charted 300 days counts 300 times)
+
     cov = (clean.join(matches.select("track_id", "match_type"), "track_id", "left")
                 .groupBy("region")
                 .agg(F.count("*").alias("rows"),
@@ -181,7 +163,6 @@ def main():
     rep.append("\nThe audio dataset ends around 2020-2021 releases, so coverage drops for "
                "2021 debuts (see figures/fig3).\n")
 
-    # ======================================================= 3. SONG SUMMARY
     w_song = Window.partitionBy("region", "track_id").orderBy("day_idx")
     w_all = Window.partitionBy("region", "track_id")
     runs = (clean
