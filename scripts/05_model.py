@@ -1,31 +1,4 @@
-"""
-Week 4: train and evaluate the chart-survival classifiers with Spark MLlib.
 
-Question: on the day a song debuts, can we tell whether it will still be in
-the Top 200 one week later?
-
-Split by time, never at random: train on songs that debuted 2017-2019, test on
-songs that debuted in 2020. Because IDs are merged per song (04_features.py),
-each song sits entirely on one side of the split.
-
-Models (all regions)
-    0. Baseline: logistic regression on debut rank only
-    1. Logistic regression, all debut-day chart features
-    2. Random forest
-    3. Gradient-boosted trees, tuned with TrainValidationSplit
-Audio test (songs with audio features only, same rows for both)
-    4. GBT chart-only   vs   5. GBT chart + audio
-
-Reads   data/parquet/features
-Writes  models/gbt_chart               (used by the streaming script)
-        data/parquet/test_predictions
-        docs/model_metrics.json, docs/model_report.md
-        docs/figures/fig7_model_comparison.png, fig8_roc_curves.png,
-                     fig9_feature_importance.png
-
-Run from the project folder:   python scripts\\05_model.py
-Short on time?                 python scripts\\05_model.py --quick   (skips tuning)
-"""
 import json
 import sys
 import time
@@ -154,7 +127,7 @@ def main():
     run("Random forest",
         pipeline(CHART, RandomForestClassifier(labelCol=LABEL, weightCol="w", numTrees=60, maxDepth=8, seed=SEED)))
 
-    # ----------------------------------------------- tuned gradient-boosted trees
+    # tuned gradient-boosted trees
     gbt = GBTClassifier(labelCol=LABEL, weightCol="w", seed=SEED, maxIter=40)
     if QUICK:
         best_params = {"maxDepth": 5, "stepSize": 0.1}
@@ -190,7 +163,7 @@ def main():
         if sub.count() > 0 and sub.select(LABEL).distinct().count() == 2:
             by_region[reg] = evaluate(sub)
 
-    # -------------------------------------- does audio help? (same rows both ways)
+    #  does audio help? (same rows both ways)
     print("Audio comparison on songs with audio features...")
     tr_a, te_a = train.filter("has_audio").cache(), test.filter("has_audio").cache()
     audio_rows = {"train": tr_a.count(), "test": te_a.count()}
@@ -200,7 +173,7 @@ def main():
     imp_chart = importances(gbt_model, gbt_model.transform(test.limit(1)))
     imp_audio = importances(audio_model, audio_model.transform(te_a.limit(1)))
 
-    # ---------------------------------------------------------------- figures
+    # figures
     main_names = ["Baseline (debut rank only)", "Logistic regression", "Random forest",
                   "Gradient-boosted trees (tuned)"]
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), gridspec_kw={"width_ratios": [2, 1]})
@@ -243,7 +216,7 @@ def main():
               labels=["Chart / artist feature", "Audio feature"], frameon=False, loc="lower right")
     fig.tight_layout(); fig.savefig(FIGS / "fig9_feature_importance.png", bbox_inches="tight"); plt.close(fig)
 
-    # ---------------------------------------------------------------- outputs
+    # outputs
     audio_share = sum(v for n, v in imp_audio if n in AUDIO)
     out = {"generated": f"{datetime.now():%Y-%m-%d %H:%M}",
            "train_rows": n_train, "test_rows": n_test,
