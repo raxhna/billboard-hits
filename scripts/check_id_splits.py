@@ -1,9 +1,4 @@
-"""
-Quick check: how many "debuts" are really a song that already charted
-under a different Spotify ID (album version, re-release, etc.)?
 
-Run from the project folder:   python scripts\\check_id_splits.py
-"""
 from pathlib import Path
 from pyspark.sql import Window, functions as F
 from spark_session import get_spark
