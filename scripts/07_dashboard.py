@@ -1,16 +1,4 @@
-"""
-Week 6: dashboard + one results file for the final report and slides.
 
-Builds
-    docs/figures/fig11_market_volatility.png   Global vs US vs every other market
-    docs/dashboard.html     open in any browser (self-contained, figures embedded)
-    docs/final_results.md   every report stitched together: send this one for the write-up
-
-Reads   data/parquet/top200_clean, features, region_stats, test_predictions
-        docs/*_report.md, docs/model_metrics.json, data/stream/live_predictions.csv
-
-Run from the project folder:   python scripts\\07_dashboard.py
-"""
 import base64
 import json
 from datetime import datetime
@@ -39,7 +27,7 @@ def img(name):
 def main():
     spark = get_spark("BillboardHits-Dashboard")
 
-    # ------------------------------------------------- market volatility figure
+    #market volatility figure
     rs = spark.read.parquet(str(PQ / "region_stats")).toPandas()
     rs = rs[rs.debuts >= 100]                       # skip tiny markets
     fig, ax = plt.subplots(figsize=(7, 4.4))
@@ -59,7 +47,7 @@ def main():
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout(); fig.savefig(FIGS / "fig11_market_volatility.png", bbox_inches="tight"); plt.close(fig)
 
-    # ------------------------------------------------------------ KPI numbers
+    # KPI cardz ;p
     clean = spark.read.parquet(str(PQ / "top200_clean"))
     feats = spark.read.parquet(str(PQ / "features"))
     k = clean.agg(F.count("*").alias("rows"), F.countDistinct("region").alias("regions"),
@@ -145,7 +133,6 @@ Spotify Charts 2017-2021 + audio features. Built {datetime.now():%b %d, %Y}.</p>
 </main></body></html>"""
     (DOCS / "dashboard.html").write_text(html, encoding="utf-8")
 
-    # ------------------------------------------ one file with every result
     parts = [f"# Billboard Hits: all results\n\nGenerated {datetime.now():%Y-%m-%d %H:%M}.\n",
              "## Market table\n", rs.sort_values("debuts_per_day").to_string(index=False), "",
              "## Confident calls (Global)\n", top_calls.to_string(index=False), "",
