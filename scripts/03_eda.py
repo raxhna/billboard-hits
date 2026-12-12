@@ -1,19 +1,9 @@
-"""
-Week 2, part 2: exploratory charts for the report and the mid-semester slides.
 
-Spark does all the heavy aggregation; only small summary tables are pulled
-into pandas for plotting (the usual big-data pattern).
-
-Reads   data/parquet/song_summary, data/parquet/top200_clean
-Writes  docs/figures/fig1 ... fig6 (.png) and docs/eda_report.md
-
-Run from the project folder:   python scripts\\03_eda.py
-"""
 from datetime import datetime
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                     # save files only, no pop-up windows
+matplotlib.use("Agg")         
 import matplotlib.pyplot as plt
 import numpy as np
 from pyspark.sql import functions as F
@@ -47,7 +37,7 @@ def main():
     rep = [f"# Week 2: EDA report\n\nGenerated {datetime.now():%Y-%m-%d %H:%M}.\n"]
 
     s = spark.read.parquet(str(PQ / "song_summary"))
-    # True debuts only: drop songs already on the chart on day one of the data
+
     debuts = s.filter(F.col("region").isin(FOCUS) & ~F.col("left_censored")).cache()
 
     # ------------------------------------------- fig 1: how long do songs last?
@@ -239,7 +229,6 @@ def main():
                    .orderBy("debut_rank").limit(10),
                  "One-day wonders: debuted in the top 20, gone the next day")
 
-    # --------------------------------------------- what this means for modeling
     bal = debuts.filter(F.col("on_chart_day7").isNotNull()).agg(
         F.avg("on_chart_day7")).first()[0]
     rep += ["## What this means for modeling (draft notes)\n",
