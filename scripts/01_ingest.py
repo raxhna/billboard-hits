@@ -1,15 +1,4 @@
-"""
-Week 1 ingestion job: raw Kaggle CSVs  ->  typed, columnar Parquet.
 
-Run from the repo root (after the Kaggle downloads finish):
-    python scripts/01_ingest.py
-
-Reads:   data/raw/charts.csv   (Spotify Charts, ~3.5 GB)
-         data/raw/tracks.csv   (Spotify Dataset 1921-2020, ~600k tracks)
-Writes:  data/parquet/charts/  (partitioned by chart and year)
-         data/parquet/tracks/
-         docs/ingest_report.md (row counts, schemas, data-quality checks)
-"""
 import os
 import sys
 import time
@@ -54,14 +43,13 @@ def main():
     spark = get_spark("BillboardHits-Ingest")
     report = [f"# Ingestion report\n\nGenerated {datetime.now():%Y-%m-%d %H:%M}.\n"]
 
-    # ------------------------------------------------------------------ charts
     charts_csv = find_csv("charts.csv")
     print(f"Reading {charts_csv} ...")
     raw_charts = (spark.read
                   .option("header", True)
                   .option("quote", '"')
-                  .option("escape", '"')      # song titles contain quotes and commas
-                  .csv(str(charts_csv)))      # everything as string first; we cast below
+                  .option("escape", '"')      
+                  .csv(str(charts_csv)))     
 
     charts = (raw_charts
               .select(
@@ -79,12 +67,11 @@ def main():
               .withColumn("year", F.year("date")))
 
     print("Writing charts to Parquet (the slow part, usually 5-15 minutes) ...")
-    (charts.repartition("chart", "year")       # one tidy set of files per partition
-           .write.mode("overwrite")
+    (charts.repartition("chart", "year")  
            .partitionBy("chart", "year")
            .parquet(str(OUT / "charts")))
 
-    # Re-read from Parquet: this is how every later week will load the data
+
     c = spark.read.parquet(str(OUT / "charts"))
     n_raw = raw_charts.count()
     n = c.count()
@@ -108,14 +95,13 @@ def main():
         "```", schema_text(c), "```\n",
     ]
 
-    # ------------------------------------------------------------------ tracks
     tracks_csv = find_csv("tracks.csv")
     print(f"Reading {tracks_csv} ...")
     raw_tracks = (spark.read
                   .option("header", True)
                   .option("quote", '"')
                   .option("escape", '"')
-                  .option("multiLine", True)   # a few names contain line breaks
+                  .option("multiLine", True)  
                   .csv(str(tracks_csv)))
 
     tracks = raw_tracks.select(
@@ -152,7 +138,7 @@ def main():
         "```", schema_text(t), "```\n",
     ]
 
-    # ---------------------------------------------------- quick match preview
+  
     matched = (c.select("track_id").distinct()
                 .join(t.select("track_id").distinct(), "track_id").count())
     report += [
