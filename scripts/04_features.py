@@ -1,26 +1,4 @@
-"""
-Week 3: one history per song, the survival label, and debut-day features.
 
-Fixes the "same song, many Spotify IDs" problem from the mid-semester slides:
-every ID of a song (single, album version, re-release) is merged under one key
-(cleaned title + lead artist) before anything is counted.
-
-Label  (what the model predicts)
-    survived_7d = 1 if the song is still in that region's Top 200 exactly
-    7 chart days after its debut, else 0.
-
-Features  (only things known ON the debut day, so nothing leaks from the future)
-    debut_rank, log_streams, streams_vs_cutoff, debut weekday, same-artist debuts
-    that day (album drops), collaboration flag, the artist's earlier chart record
-    in that region (window functions), and the audio features when matched.
-
-Reads   data/parquet/top200_clean, data/parquet/track_matches
-Writes  data/parquet/features        one row per region + song
-        data/parquet/region_stats    one row per region (market comparison)
-        docs/features_report.md
-
-Run from the project folder:   python scripts\\04_features.py
-"""
 import time
 from datetime import datetime
 
@@ -42,7 +20,6 @@ def main():
              .withColumn("song_key", song_key("title", "artist"))
              .withColumn("lead_key", lead_artist_key("artist")))
 
-    # ------------------------------------------------ 1. merge each song's IDs
     ids_per_song = clean.groupBy("song_key").agg(F.countDistinct("track_id").alias("n_ids"))
     id_stats = ids_per_song.agg(F.count("*").alias("songs"),
                                 F.sum((F.col("n_ids") > 1).cast("int")).alias("multi"),
@@ -61,10 +38,8 @@ def main():
         F.max("lead_key").alias("lead_key")))
 
     region_days = clean.groupBy("region").agg(F.max("day_idx").alias("region_days"))
-    # Streams needed to make the chart that day (the #200 song's streams)
     day_ctx = clean.groupBy("region", "day_idx").agg(F.min("streams").alias("cutoff_streams"))
 
-    # ------------------------------------------- 2. debut + label per song
     w_song = Window.partitionBy("region", "song_key")
     songs = (song_day
              .withColumn("debut_idx", F.min("day_idx").over(w_song))
@@ -89,12 +64,10 @@ def main():
              .withColumn("survived_7d", F.when(F.col("right_censored"), None)
                                          .otherwise(F.col("on_day7")).cast("double")))
 
-    # ----------------------------------------------- 3. debut-day features
     w_day = Window.partitionBy("region", "debut_idx")
     w_artist_day = Window.partitionBy("region", "lead_key", "debut_idx")
     w_artist = Window.partitionBy("region", "lead_key").orderBy("debut_idx")
-    # Labels of earlier songs are only known 7 chart days after their debut,
-    # so the "track record" window stops 7 days back. No peeking ahead.
+
     known_before = w_artist.rangeBetween(Window.unboundedPreceding, -LABEL_DAY)
     any_before = w_artist.rangeBetween(Window.unboundedPreceding, -1)
 
@@ -114,7 +87,6 @@ def main():
              .withColumn("artist_prior_best_debut", F.min("debut_rank").over(any_before))
              .fillna({"artist_prior_surv": -1.0, "artist_prior_best_debut": 201}))
 
-    # ----------------------------------------------- 4. audio features per song
     # A song can have several IDs; use whichever matched (exact ID match first).
     matches = spark.read.parquet(str(PQ / "track_matches"))
     w_pick = Window.partitionBy("song_key").orderBy(
@@ -131,7 +103,6 @@ def main():
     feats.repartition(8).write.mode("overwrite").parquet(str(PQ / "features"))
     feats = spark.read.parquet(str(PQ / "features")).cache()
 
-    # ----------------------------------------------- 5. market comparison table
     debuts = feats.filter(~F.col("left_censored"))
     region_stats = (debuts.groupBy("region").agg(
         F.count("*").alias("debuts"),
@@ -143,7 +114,7 @@ def main():
     region_stats.coalesce(1).write.mode("overwrite").parquet(str(PQ / "region_stats"))
     rs = region_stats.toPandas().sort_values("debuts_per_day")
 
-    # ---------------------------------------------------------------- report
+    # eport
     n_id_debuts = (clean.groupBy("region", "track_id").agg(F.min("day_idx").alias("d"))
                    .filter("d > 1").count())
     n_song_debuts = debuts.count()
