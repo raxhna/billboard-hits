@@ -1,11 +1,4 @@
-"""
-One place to create the SparkSession, so every script and notebook gets the
-same settings (and the same Windows fixes).
-
-Usage:
-    from spark_session import get_spark
-    spark = get_spark()
-"""
+#got this to check spark setup
 import os
 import sys
 from pathlib import Path
