@@ -1,9 +1,4 @@
-"""
-Shared helpers for the week 3+ scripts: project paths and the text cleaning
-used to give every song one key, no matter how many Spotify IDs it has.
 
-Same rules as 02_clean_join.py, so matches stay consistent.
-"""
 from pathlib import Path
 
 from pyspark.sql import functions as F
