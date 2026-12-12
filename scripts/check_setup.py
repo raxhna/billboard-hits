@@ -1,8 +1,4 @@
-"""
-Week 1 sanity check. Run from the repo root:
-    python scripts/check_setup.py
-Every line should say OK. If one says FAIL, the detail tells you what to fix.
-"""
+
 import os
 import re
 import shutil
@@ -39,7 +35,6 @@ if os.name == "nt":
     report("winutils.exe present", os.path.exists(os.path.join(hh, "bin", "winutils.exe")), hh)
     report("hadoop.dll present", os.path.exists(os.path.join(hh, "bin", "hadoop.dll")), hh)
 
-# 4. The real test: start Spark, write Parquet, read it back
 try:
     import pyspark
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
